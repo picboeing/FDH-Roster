@@ -520,6 +520,26 @@ details.menu .mi button.wa-item{color:#1E9E50}
 .gspin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--orange);margin:14px auto 0;animation:gsp 0.9s linear infinite}
 @keyframes gsp{to{transform:rotate(360deg)}}
 .saved.bad i{background:var(--red)}
+
+/* auto roster */
+.auhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.auhead .btn{margin-left:auto}
+.aulist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;border:1px solid var(--line2);border-radius:12px;padding:6px}
+.aurow{display:grid;grid-template-columns:auto auto minmax(120px,1.3fr) 70px minmax(140px,2fr);gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--panel2);cursor:pointer;font-size:13px}
+.aurow:has(input:not(:checked)){opacity:.55}
+.aun,.aum{display:flex;flex-direction:column;line-height:1.25}.aun small,.aum small{color:var(--muted);font-size:11.5px}
+.aum{text-align:center}.aum b{font-size:18px}
+.aup{font-size:12px;color:var(--muted);line-height:1.45}
+.ausum{padding:10px 12px;border-radius:10px;font-size:14px}.ausum.ok{background:rgba(110,154,122,.15);color:var(--green)}.ausum.part{background:var(--sand-soft);color:var(--we-ink)}
+#auRes{display:flex;flex-direction:column;gap:8px}
+.aucard{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.auh{display:flex;gap:8px;align-items:center}.auh .res{margin-left:auto;font-size:13px}
+.auchips{display:flex;flex-wrap:wrap;gap:6px}
+.auchip{border:1px solid var(--orange);background:var(--panel);border-radius:999px;padding:5px 11px;font:600 12.5px var(--f);color:var(--ink);cursor:pointer}
+.auchip small{color:var(--muted);font-weight:500}.auchip.off{border-color:var(--line);color:var(--muted);text-decoration:line-through;opacity:.6}
+.auwhy{font-size:12.5px;color:var(--red)}
+.tchip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 11px;font:600 12.5px var(--f);color:var(--muted);cursor:pointer}
+.tchip.on{border-color:var(--orange);background:var(--orange);color:var(--on-peach)}
+@media(max-width:700px){.aurow{grid-template-columns:auto auto 1fr 56px}.aup{grid-column:3/-1}}
 </style>
 </head>
 <body>
@@ -555,6 +575,7 @@ details.menu .mi button.wa-item{color:#1E9E50}
         <h2 id="calTitle">—</h2>
         <button class="btn sm ghost" id="calNext" aria-label="Next month">›</button>
         <div class="sp">
+          <button class="btn sm pri auOpen" type="button">⚡ Auto roster</button>
           <select id="calInst" aria-label="Show instructor" style="width:auto"></select>
           <button class="btn sm" id="calToday">Today</button>
           <details class="menu" id="calMenu"><summary class="btn sm">Download ▾</summary><div class="mi">
@@ -628,6 +649,7 @@ details.menu .mi button.wa-item{color:#1E9E50}
         <div class="sp filters">
           <input type="text" id="q" placeholder="Search name, type, notes…" aria-label="Search requests">
           <select id="fState" aria-label="Filter"><option value="active">Active</option><option value="new">Not scheduled</option><option value="part">Part scheduled</option><option value="full">Fully scheduled</option><option value="done">Completed</option><option value="closed">Closed</option><option value="all">All</option></select>
+          <button class="btn sm pri auOpen" type="button">⚡ Auto roster</button>
           <button class="btn sm" id="upReq">⇪ Upload trainee roster</button>
         </div>
       </div>
@@ -831,7 +853,7 @@ details.menu .mi button.wa-item{color:#1E9E50}
   </div>
 </section>
 
-<p class="foot">© FDH™ Flight Deck Hub Simulation · Learn · Simulate · Fly · Works fully offline</p>
+<p class="foot">© FDH™ Flight Deck Hub Simulation · Learn · Simulate · Fly · Syncs across your devices</p>
 </main>
 
 <!-- session dialog -->
@@ -950,6 +972,27 @@ details.menu .mi button.wa-item{color:#1E9E50}
     <div id="gWait" hidden><div class="gspin"></div><p id="gWaitT">Connecting…</p><button class="btn" id="gOffBtn" hidden type="button">Open this device’s copy</button></div>
   </div>
 </div>
+
+<!-- auto roster dialog -->
+<dialog id="auDlg" class="wide">
+  <div class="ph"><h3>⚡ Auto roster</h3><div class="sp"><button class="btn sm ghost" id="auX" aria-label="Close">✕</button></div></div>
+  <div class="pb">
+    <p class="hint" style="margin:0">Places your open requests into the month automatically, using each instructor’s availability, the sim bookings you already have, and each trainee’s preferred dates and times. You check the result before anything is saved.</p>
+    <div class="grid3">
+      <label class="f">Month<input type="month" id="auMonth"></label>
+      <label class="f">Start from<input type="date" id="auFrom"></label>
+      <label class="f">Gap between a trainee’s sessions<select id="auGap"><option value="1">Any day (not twice a day)</option><option value="2">Not on back-to-back days</option><option value="3">At least 2 days between</option></select></label>
+    </div>
+    <div class="grid2">
+      <div class="f" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);font-weight:600">Session start times to use<div class="times" id="auTimes"></div></div>
+      <label class="f">If more than one instructor is free<select id="auSpread"><option value="main">Give it to the main instructor</option><option value="even">Share sessions evenly</option></select></label>
+    </div>
+    <div class="auhead"><b>Trainees waiting for sessions</b><span class="hint" id="auSel"></span><button class="btn sm ghost" type="button" id="auAll">Tick / untick all</button></div>
+    <div class="aulist" id="auList"></div>
+    <div id="auRes" hidden></div>
+  </div>
+  <footer><button class="btn ghost" id="auUndo" hidden>↶ Undo last auto roster</button><div class="sp"><button class="btn ghost" id="auCancel">Cancel</button><button class="btn" id="auRun">Build roster</button><button class="btn pri" id="auGo" disabled>Add sessions</button></div></footer>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
 <script>
 "use strict";
@@ -2191,6 +2234,166 @@ $("#dWA").onclick=()=>{if(!dCur)return;const s=dCur,r=reqById(s.req)||{},td=toda
 $("#waTrainee").onclick=()=>{$("#tMenu [data-x=send]").click();};
 $("#waInst").onclick=()=>{$("#iMenu [data-x=send]").click();};
 
+
+
+/* =================== AUTO ROSTER =================== */
+/* reads a request's "preferred / available dates" text for one month */
+function auDates(text,y,m){
+  const n=dim(y,m),out={ok:null,no:new Set(),from:1,to:n,wd:null,note:""};let t=" "+String(text||"").toLowerCase()+" ";
+  if(!t.trim())return out;
+  const num=x=>+x;
+  t=t.replace(/\b(?:off|not\s+available|unavailable|away|leave|busy)\s+(after|from)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?/g,(a,w,d)=>{out.to=Math.min(out.to,w==="after"?num(d):num(d)-1);return " ";});
+  t=t.replace(/\b(?:off|not\s+available|unavailable|away|leave|busy)\s+(?:until|till|up\s+to|before)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?/g,(a,d)=>{out.from=Math.max(out.from,num(d));return " ";});
+  t=t.replace(/\b(?:not|except|excluding|off|no|but\s+not)\s+(?:on\s+)?((?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s*(?:,|and|&|\/)?\s*)+)/g,(a,ds)=>{(ds.match(/\d{1,2}/g)||[]).forEach(d=>out.no.add(num(d)));return " ";});
+  t=t.replace(/\b(after|from)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?:-|to|till|until)\s*\d)/g,(a,w,d)=>{out.from=Math.max(out.from,w==="after"?num(d)+1:num(d));return " ";});
+  t=t.replace(/\b(before|until|till|up\s+to|by)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?/g,(a,w,d)=>{out.to=Math.min(out.to,w==="before"?num(d)-1:num(d));return " ";});
+  const ok=new Set();
+  t=t.replace(/\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|–|to|till|until)\s*(\d{1,2})(?:st|nd|rd|th)?\b/g,(a,x,z)=>{for(let d=num(x);d<=num(z);d++)ok.add(d);return " ";});
+  const wds=new Set();const W={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+  if(/\bweekends?\b/.test(t)){wds.add(0);wds.add(6);}
+  if(/\bweekdays?\b/.test(t))[1,2,3,4,5].forEach(d=>wds.add(d));
+  (t.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/g)||[]).forEach(w=>{const k=w.slice(0,3);if(k in W&&!/^(?:sat)urate/.test(w))wds.add(W[k]);});
+  t=t.replace(/[a-z]+/g," ");
+  (t.match(/\b\d{1,2}\b/g)||[]).forEach(d=>{d=num(d);if(d>=1&&d<=n)ok.add(d);});
+  if(ok.size)out.ok=ok;if(wds.size)out.wd=wds;return out;}
+function auDateOK(f,ds){const d=parts(ds)[2];if(d<f.from||d>f.to||f.no.has(d))return false;if(f.ok&&!f.ok.has(d))return false;if(f.wd&&!f.wd.has(wd(ds)))return false;return true;}
+function auTimeOK(pref,st,ds){pref=pref||[];if(pref.includes("Weekends")&&!pref.includes("Flexible")&&!isWE(ds))return false;
+  const tp=pref.filter(p=>p==="Morning"||p==="Midday"||p==="Evening");if(!tp.length||pref.includes("Flexible"))return true;const m=toMin(st);
+  return tp.some(p=>p==="Morning"?m<12*60:p==="Midday"?m>=11*60&&m<15*60:m>=15*60);}
+const auPeople=r=>[r.name,r.partner].map(x=>String(x||"").trim().toLowerCase()).filter(x=>x&&!/^\+\s*1$/.test(x)&&x!=="solo");
+const auRemain=r=>Math.max(0,(+r.sessions||0)-sessOf(r.id).filter(s=>s.status!=="cx").length);
+const dayNum=ds=>{const[y,m,d]=parts(ds);return Date.UTC(y,m-1,d)/864e5;};
+
+/* the planner */
+function auPlan(o){
+  // o: {month:"2026-12", from:"2026-12-01", times:[...], gap:1|2|3, reqs:[ids], spread:"main"|"even", tries}
+  const[y,m]=o.month.split("-").map(Number),n=dim(y,m),last=ymd(y,m,n),sims=+DB.settings.sims||1;
+  const dates=[];for(let d=1;d<=n;d++){const ds=ymd(y,m,d);if(ds>=o.from)dates.push(ds);}
+  const live=DB.sessions.filter(s=>s.status!=="cx");
+  const insts=activeInst();
+  // who is in each existing session
+  const personsOf=s=>{const r=reqById(s.req);const p=r?auPeople(r):[];if(s.pilots)String(s.pilots).toLowerCase().split(/\s*(?:\/|&|\+|,|·|\band\b)\s*/).forEach(x=>{x=x.trim();if(x&&x!=="1")p.push(x);});return p;};
+  const exPer={};live.forEach(s=>personsOf(s).forEach(p=>{(exPer[p]=exPer[p]||[]).push(dayNum(s.date));}));
+  const R=o.reqs.map(reqById).filter(Boolean).map(r=>{
+    const f=auDates(r.prefDates,y,m),dur=+r.dur||+DB.settings.dur||4,need=auRemain(r),ppl=auPeople(r);
+    const why={dates:0,time:0,inst:0,free:0};const slots=[];
+    dates.forEach(ds=>{if(!auDateOK(f,ds))return;why.dates++;
+      o.times.forEach(st=>{if(!auTimeOK(r.pref,st,ds))return;why.time++;
+        const en=fromMin((toMin(st)+dur*60)%1440),sl={date:ds,start:st,end:en};
+        const cand=(r.inst&&r.inst!=="auto")?[instById(r.inst)].filter(i=>i&&i.active!==false):insts;
+        const ok=cand.filter(i=>instCanTake(i.id,ds,st,en));if(!ok.length)return;why.inst++;
+        const simN=live.filter(x=>overl(x,sl)).length;if(simN>=sims)return;
+        const dn=dayNum(ds);if(ppl.some(p=>(exPer[p]||[]).some(x=>Math.abs(x-dn)<o.gap)))return;why.free++;
+        slots.push({date:ds,start:st,end:en,dn,inst:ok.map(i=>i.id),simN});});});
+    const done=sessOf(r.id).filter(s=>s.status!=="cx"&&s.date.startsWith(o.month)).length;
+    return{r,need,ppl,slots,why,dur,done,times:sessOf(r.id).filter(s=>s.status!=="cx").map(s=>s.start)};});
+  const lo=dates.length?dayNum(dates[0]):0,hi=dayNum(last),span=Math.max(1,hi-lo+1);
+  const instLoad0={};insts.forEach(i=>instLoad0[i.id]=live.filter(s=>s.inst===i.id&&s.date.startsWith(o.month)).length);
+  const mainId=(insts.find(i=>i.me)||insts[0]||{}).id;
+  function attempt(k){
+    const rnd=k?Math.random:()=>0.5,P=[],perDay={},instLoad=Object.assign({},instLoad0);
+    const left=new Map(R.map(x=>[x,x.need]));let progress=true;
+    const busyInst=(id,sl)=>P.some(p=>p.inst===id&&overl(p,sl));
+    const simUsed=sl=>sl.simN+P.filter(p=>overl(p,sl)).length;
+    const pplClash=(x,sl)=>x.ppl.some(pp=>(perDay[pp]||[]).some(d=>Math.abs(d-sl.dn)<o.gap));
+    const usable=(x,sl)=>{if(simUsed(sl)>=sims||pplClash(x,sl))return null;const ii=sl.inst.filter(id=>!busyInst(id,sl));return ii.length?ii:null;};
+    while(progress){progress=false;
+      const order=R.filter(x=>left.get(x)>0).map(x=>({x,t:x.slots.filter(sl=>usable(x,sl)).length/left.get(x)+rnd()*(k?1.2:0)})).sort((a,b)=>a.t-b.t).map(z=>z.x);
+      for(const x of order){if(left.get(x)<=0)continue;
+        const mine=P.filter(p=>p.x===x),total=x.done+x.need,idx=x.done+mine.length;
+        const ideal=lo+(idx+0.5)*span/Math.max(1,total);
+        let best=null,bs=-1e9;
+        for(const sl of x.slots){const ii=usable(x,sl);if(!ii)continue;
+          let sc=-Math.abs(sl.dn-ideal)*0.8;
+          const mydays=mine.map(p=>p.dn);if(mydays.length)sc+=Math.min(6,Math.min(...mydays.map(d=>Math.abs(d-sl.dn))))*0.6;
+          if(x.times.includes(sl.start)||mine.some(p=>p.start===sl.start))sc+=2;
+          const demand=R.filter(z=>z!==x&&left.get(z)>0&&z.slots.some(q=>q.date===sl.date&&q.start===sl.start)).length;sc-=demand*0.7;
+          sc+=rnd()*(k?2.5:0);
+          if(sc>bs){bs=sc;best={sl,ii};}}
+        if(!best)continue;
+        let inst=best.ii[0];
+        if(o.spread==="even")inst=best.ii.slice().sort((a,b)=>instLoad[a]-instLoad[b])[0];
+        else if(best.ii.includes(mainId))inst=mainId;
+        instLoad[inst]=(instLoad[inst]||0)+1;
+        P.push({x,date:best.sl.date,start:best.sl.start,end:best.sl.end,dn:best.sl.dn,inst});
+        x.ppl.forEach(pp=>(perDay[pp]=perDay[pp]||[]).push(best.sl.dn));
+        left.set(x,left.get(x)-1);progress=true;}}
+    const short=R.filter(x=>left.get(x)>0).length;
+    let spread=0;R.forEach(x=>{const d=P.filter(p=>p.x===x).map(p=>p.dn).sort((a,b)=>a-b);for(let i=1;i<d.length;i++)spread+=Math.min(d[i]-d[i-1],7);});
+    return{P,left,score:P.length*1000-short*100+spread};}
+  let best=null;const tries=o.tries||120;
+  for(let k=0;k<tries;k++){const a=attempt(k);if(!best||a.score>best.score)best=a;if(k>=30&&best.P.length===R.reduce((s,x)=>s+x.need,0))break;}
+  // reasons for any shortfall
+  const res=R.map(x=>{const got=best.P.filter(p=>p.x===x).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)),miss=x.need-got.length;let why="";
+    if(miss>0){const w=x.why,I=x.r.inst&&x.r.inst!=="auto"?instById(x.r.inst):null;
+      why=!w.dates?"No day this month matches his preferred / available dates.":!w.time?"None of the chosen start times match his preferred time of day.":
+        !w.inst?(I?`${I.name} isn’t available at his possible times.`:"No instructor is available at his possible times."):
+        !w.free?"The sim (or he) is already booked at all his possible times.":
+        (()=>{const ds=[...new Set(x.slots.map(q=>q.dn))].sort((a,b)=>a-b);let c=0,lastD=-99;ds.forEach(d=>{if(d-lastD>=o.gap){c++;lastD=d;}});
+          return c<x.need?`Only ${c} fit with his available days and the gap you chose${o.gap>1?" (no back-to-back days)":""}. Change the gap, or ask him for more dates.`:"";})()||
+        `Only ${got.length} could fit — his possible slots clash with other trainees. Try more start times, a smaller gap, or more instructor availability.`;}
+    return{r:x.r,need:x.need,got:got.map(p=>({date:p.date,start:p.start,end:p.end,inst:p.inst,on:true})),miss,why};});
+  return res;}
+
+/* ---- dialog ---- */
+const AU=$("#auDlg");let AUR=null,AUT=[];
+function auMonthDefault(){const t=todayStr();const[y,m,d]=parts(t);const open=DB.requests.filter(r=>r.state!=="closed"&&auRemain(r)>0&&r.month);
+  const cur=`${y}-${pad(m)}`;const nx=m===12?`${y+1}-01`:`${y}-${pad(m+1)}`;
+  if(open.some(r=>r.month===cur)&&d<=24)return cur;if(open.some(r=>r.month===nx))return nx;return d>24?nx:cur;}
+function auOpen(){AUR=null;const mm=auMonthDefault();$("#auMonth").value=mm;auSetFrom();
+  AUT=(DB.settings.auTimes&&DB.settings.auTimes.length?DB.settings.auTimes:["12:00","17:00"]).slice();
+  $("#auGap").value=String(DB.settings.auGap||2);$("#auSpread").value=DB.settings.auSpread||"main";
+  auTimes();auReqs();auShowResult();
+  const la=DB.settings.lastAuto;$("#auUndo").hidden=!(la&&la.ids&&la.ids.some(id=>DB.sessions.some(s=>s.id===id)));AU.showModal();}
+function auSetFrom(){const mm=$("#auMonth").value,t=todayStr();const first=mm+"-01";$("#auFrom").value=t.slice(0,7)===mm?addDays(t,1):first;$("#auFrom").min=first;$("#auFrom").max=mm+"-"+pad(dim(...mm.split("-").map(Number)));}
+function auTimes(){const all=[...new Set([...(DB.settings.times||[]),...AUT])].sort();
+  $("#auTimes").innerHTML=all.map(t=>`<button type="button" class="tchip${AUT.includes(t)?" on":""}" data-t="${t}" aria-pressed="${AUT.includes(t)}">${t12(t)}</button>`).join("")+`<input type="time" id="auAddT" step="300" aria-label="Add a start time" title="Add another start time">`;
+  $$("#auTimes .tchip").forEach(b=>b.onclick=()=>{const t=b.dataset.t;AUT=AUT.includes(t)?AUT.filter(x=>x!==t):[...AUT,t];auTimes();auStale();});
+  $("#auAddT").onchange=e=>{const v=e.target.value;if(v&&!AUT.includes(v)){AUT.push(v);if(!DB.settings.times.includes(v))DB.settings.times.push(v);}auTimes();auStale();};}
+function auReqs(){const mm=$("#auMonth").value;
+  const list=DB.requests.filter(r=>r.state!=="closed"&&auRemain(r)>0).sort((a,b)=>(a.month||"").localeCompare(b.month||"")||(a.created||0)-(b.created||0));
+  $("#auList").innerHTML=list.length?list.map(r=>{const on=!r.month||r.month<=mm,I=r.inst&&r.inst!=="auto"?instById(r.inst):null;
+    const pref=(r.pref||[]).filter(p=>p!=="Flexible").join(", ");
+    return `<label class="aurow"><input type="checkbox" value="${r.id}" ${on?"checked":""}>
+      <span class="sw" style="background:${reqColor(r)}"></span>
+      <span class="aun"><b>${esc(pilotsLabel(r))}</b><small>${esc(r.type||"")}${r.month?` · for ${MONTHS[+r.month.slice(5)-1].slice(0,3)}`:""}</small></span>
+      <span class="aum"><b>${auRemain(r)}</b><small>to place</small></span>
+      <span class="aup">${I?`👤 ${esc(I.name)}<br>`:""}${pref?`🕑 ${esc(pref)}<br>`:""}${r.prefDates?`📅 ${esc(r.prefDates)}`:(I||pref?"":"<span class='muted'>Any day, any time</span>")}</span></label>`;}).join("")
+    :`<p class="hint" style="padding:10px">No open requests are waiting for sessions. Add requests in the Requests tab first.</p>`;
+  $$("#auList input").forEach(i=>i.onchange=auStale);auCount();}
+function auCount(){const ids=$$("#auList input:checked").map(i=>i.value);const n=ids.reduce((s,id)=>s+auRemain(reqById(id)),0);
+  $("#auSel").textContent=ids.length?`${ids.length} trainee${ids.length>1?"s":""} · ${n} session${n>1?"s":""} to place`:"Tick the trainees to roster";$("#auRun").disabled=!ids.length||!AUT.length;}
+function auStale(){if(AUR){AUR=null;auShowResult();}auCount();}
+$("#auMonth").onchange=()=>{auSetFrom();auReqs();auStale();};$("#auFrom").onchange=auStale;$("#auGap").onchange=auStale;$("#auSpread").onchange=auStale;
+$("#auAll").onclick=()=>{const bx=$$("#auList input");const all=bx.every(b=>b.checked);bx.forEach(b=>b.checked=!all);auStale();};
+$("#auRun").onclick=()=>{const reqs=$$("#auList input:checked").map(i=>i.value);if(!reqs.length||!AUT.length)return;
+  $("#auRun").disabled=true;$("#auRun").textContent="Working it out…";
+  setTimeout(()=>{const t0=performance.now();
+    AUR=auPlan({month:$("#auMonth").value,from:$("#auFrom").value,times:AUT.slice().sort(),gap:+$("#auGap").value,reqs,spread:$("#auSpread").value,tries:150});
+    DB.settings.auTimes=AUT.slice();DB.settings.auGap=+$("#auGap").value;DB.settings.auSpread=$("#auSpread").value;
+    $("#auRun").textContent="Build roster again";$("#auRun").disabled=false;auShowResult();$("#auRes").scrollIntoView({behavior:"smooth",block:"start"});void t0;},30);};
+function auShowResult(){const box=$("#auRes");
+  if(!AUR){box.innerHTML="";box.hidden=true;$("#auGo").disabled=true;$("#auGo").textContent="Add sessions";$("#auRun").textContent="Build roster";return;}
+  box.hidden=false;const want=AUR.reduce((s,x)=>s+x.need,0),got=AUR.reduce((s,x)=>s+x.got.filter(g=>g.on).length,0),full=AUR.filter(x=>!x.miss).length;
+  box.innerHTML=`<div class="ausum ${got===want?"ok":"part"}"><b>${got} of ${want}</b> sessions placed · ${full} of ${AUR.length} trainees fully rostered${got<want?" · see the notes in red":""}</div>`+
+   AUR.map((x,xi)=>`<div class="aucard"><div class="auh"><span class="sw" style="background:${reqColor(x.r)}"></span><b>${esc(pilotsLabel(x.r))}</b>
+      <span class="res ${x.miss?"bz":"ok"}">${x.got.length}/${x.need}</span></div>
+      <div class="auchips">${x.got.map((g,gi)=>{const I=instById(g.inst);return `<button type="button" class="auchip${g.on?"":" off"}" data-x="${xi}" data-g="${gi}" title="Tap to leave this one out">
+        <b>${DAYS[wd(g.date)].slice(0,3)} ${+g.date.slice(8)}</b> ${t12(g.start)}${I&&activeInst().length>1?` <small>· ${esc(I.name)}</small>`:""}</button>`;}).join("")||'<span class="muted">Nothing could be placed.</span>'}</div>
+      ${x.why?`<div class="auwhy">${esc(x.why)}</div>`:""}</div>`).join("");
+  $$("#auRes .auchip").forEach(b=>b.onclick=()=>{const g=AUR[+b.dataset.x].got[+b.dataset.g];g.on=!g.on;auShowResult();});
+  $("#auGo").disabled=!got;$("#auGo").textContent=got?`Add ${got} session${got>1?"s":""}`:"Add sessions";}
+$("#auGo").onclick=()=>{if(!AUR)return;const ids=[];
+  AUR.forEach(x=>x.got.filter(g=>g.on).forEach(g=>{const id=uid();ids.push(id);DB.sessions.push({id,req:x.r.id,inst:g.inst,date:g.date,start:g.start,end:g.end,pilots:"",note:"",status:"sched"});}));
+  if(!ids.length)return;DB.settings.lastAuto={at:Date.now(),ids};buildColors();save();AU.close();
+  cal={y:+$("#auMonth").value.slice(0,4),m:+$("#auMonth").value.slice(5)};showTab("sched");
+  toast(`${ids.length} session${ids.length>1?"s":""} added — open Roster builder to send each trainee his roster`);};
+$("#auUndo").onclick=()=>{const la=DB.settings.lastAuto;if(!la)return;const keep=DB.sessions.filter(s=>la.ids.includes(s.id)&&s.status==="done").length;
+  const n=DB.sessions.filter(s=>la.ids.includes(s.id)&&s.status!=="done").length;if(!n){toast("Nothing left to undo");return;}
+  if(!confirm(`Remove the ${n} session${n>1?"s":""} added by the last auto roster?${keep?` (${keep} already completed will stay.)`:""}`))return;
+  DB.sessions=DB.sessions.filter(s=>!(la.ids.includes(s.id)&&s.status!=="done"));DB.settings.lastAuto=null;save();AU.close();toast(`Removed ${n} session${n>1?"s":""}`);};
+$("#auX").onclick=$("#auCancel").onclick=()=>AU.close();
+$$(".auOpen").forEach(b=>b.onclick=auOpen);
 
 /* =================== ONLINE SYNC (Firebase, same account as FDH Finance) =================== */
 const SC={roster_requests:"requests",roster_sessions:"sessions",roster_instructors:"instructors",roster_avail:"avail",roster_meta:"meta"};
