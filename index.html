@@ -522,6 +522,7 @@ details.menu .mi button.wa-item{color:#1E9E50}
 .saved.bad i{background:var(--red)}
 
 /* auto roster */
+.auinsts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12.5px;color:var(--muted)}.auinst{display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
 .auhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.auhead .btn{margin-left:auto}
 .aulist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;border:1px solid var(--line2);border-radius:12px;padding:6px}
 .aurow{display:grid;grid-template-columns:auto auto minmax(120px,1.3fr) 70px minmax(140px,2fr);gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--panel2);cursor:pointer;font-size:13px}
@@ -977,7 +978,7 @@ details.menu .mi button.wa-item{color:#1E9E50}
 <dialog id="auDlg" class="wide">
   <div class="ph"><h3>⚡ Auto roster</h3><div class="sp"><button class="btn sm ghost" id="auX" aria-label="Close">✕</button></div></div>
   <div class="pb">
-    <p class="hint" style="margin:0">Places your open requests into the month automatically, using each instructor’s availability, the sim bookings you already have, and each trainee’s preferred dates and times. You check the result before anything is saved.</p>
+    <p class="hint" style="margin:0">Places your open requests into the month automatically, using the availability of all your active instructors, the sim bookings you already have, and each trainee’s preferred dates and times. You check the result before anything is saved.</p>
     <div class="grid3">
       <label class="f">Month<input type="month" id="auMonth"></label>
       <label class="f">Start from<input type="date" id="auFrom"></label>
@@ -985,7 +986,8 @@ details.menu .mi button.wa-item{color:#1E9E50}
     </div>
     <div class="grid2">
       <div class="f" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);font-weight:600">Session start times to use<div class="times" id="auTimes"></div></div>
-      <label class="f">If more than one instructor is free<select id="auSpread"><option value="main">Give it to the main instructor</option><option value="even">Share sessions evenly</option></select></label>
+      <div class="grid2" style="gap:10px"><label class="f">If more than one instructor is free<select id="auSpread"><option value="even">Share sessions evenly</option><option value="main">Give it to the main instructor</option></select></label>
+      <label class="f">Trainee’s preferred instructor<select id="auInstMode"><option value="prefer">Use him first, others if he’s busy</option><option value="only">Only that instructor</option></select></label></div>
     </div>
     <div class="auhead"><b>Trainees waiting for sessions</b><span class="hint" id="auSel"></span><button class="btn sm ghost" type="button" id="auAll">Tick / untick all</button></div>
     <div class="aulist" id="auList"></div>
@@ -2280,13 +2282,14 @@ function auPlan(o){
     dates.forEach(ds=>{if(!auDateOK(f,ds))return;why.dates++;
       o.times.forEach(st=>{if(!auTimeOK(r.pref,st,ds))return;why.time++;
         const en=fromMin((toMin(st)+dur*60)%1440),sl={date:ds,start:st,end:en};
-        const cand=(r.inst&&r.inst!=="auto")?[instById(r.inst)].filter(i=>i&&i.active!==false):insts;
+        const pin=r.inst&&r.inst!=="auto"?instById(r.inst):null;
+        const cand=(o.instMode==="only"&&pin)?[pin].filter(i=>i.active!==false):insts;
         const ok=cand.filter(i=>instCanTake(i.id,ds,st,en));if(!ok.length)return;why.inst++;
         const simN=live.filter(x=>overl(x,sl)).length;if(simN>=sims)return;
         const dn=dayNum(ds);if(ppl.some(p=>(exPer[p]||[]).some(x=>Math.abs(x-dn)<o.gap)))return;why.free++;
         slots.push({date:ds,start:st,end:en,dn,inst:ok.map(i=>i.id),simN});});});
     const done=sessOf(r.id).filter(s=>s.status!=="cx"&&s.date.startsWith(o.month)).length;
-    return{r,need,ppl,slots,why,dur,done,times:sessOf(r.id).filter(s=>s.status!=="cx").map(s=>s.start)};});
+    return{r,need,ppl,slots,why,dur,done,pref:(r.inst&&r.inst!=="auto")?r.inst:"",times:sessOf(r.id).filter(s=>s.status!=="cx").map(s=>s.start)};});
   const lo=dates.length?dayNum(dates[0]):0,hi=dayNum(last),span=Math.max(1,hi-lo+1);
   const instLoad0={};insts.forEach(i=>instLoad0[i.id]=live.filter(s=>s.inst===i.id&&s.date.startsWith(o.month)).length);
   const mainId=(insts.find(i=>i.me)||insts[0]||{}).id;
@@ -2308,11 +2311,13 @@ function auPlan(o){
           const mydays=mine.map(p=>p.dn);if(mydays.length)sc+=Math.min(6,Math.min(...mydays.map(d=>Math.abs(d-sl.dn))))*0.6;
           if(x.times.includes(sl.start)||mine.some(p=>p.start===sl.start))sc+=2;
           const demand=R.filter(z=>z!==x&&left.get(z)>0&&z.slots.some(q=>q.date===sl.date&&q.start===sl.start)).length;sc-=demand*0.7;
+          if(x.pref&&ii.includes(x.pref))sc+=1.5;
           sc+=rnd()*(k?2.5:0);
           if(sc>bs){bs=sc;best={sl,ii};}}
         if(!best)continue;
         let inst=best.ii[0];
-        if(o.spread==="even")inst=best.ii.slice().sort((a,b)=>instLoad[a]-instLoad[b])[0];
+        if(x.pref&&best.ii.includes(x.pref))inst=x.pref;
+        else if(o.spread==="even")inst=best.ii.slice().sort((a,b)=>instLoad[a]-instLoad[b])[0];
         else if(best.ii.includes(mainId))inst=mainId;
         instLoad[inst]=(instLoad[inst]||0)+1;
         P.push({x,date:best.sl.date,start:best.sl.start,end:best.sl.end,dn:best.sl.dn,inst});
@@ -2327,12 +2332,12 @@ function auPlan(o){
   const res=R.map(x=>{const got=best.P.filter(p=>p.x===x).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)),miss=x.need-got.length;let why="";
     if(miss>0){const w=x.why,I=x.r.inst&&x.r.inst!=="auto"?instById(x.r.inst):null;
       why=!w.dates?"No day this month matches his preferred / available dates.":!w.time?"None of the chosen start times match his preferred time of day.":
-        !w.inst?(I?`${I.name} isn’t available at his possible times.`:"No instructor is available at his possible times."):
+        !w.inst?(I&&o.instMode==="only"?`${I.name} isn’t available at his possible times (you chose to use only his preferred instructor).`:"None of your instructors is available at his possible times."):
         !w.free?"The sim (or he) is already booked at all his possible times.":
         (()=>{const ds=[...new Set(x.slots.map(q=>q.dn))].sort((a,b)=>a-b);let c=0,lastD=-99;ds.forEach(d=>{if(d-lastD>=o.gap){c++;lastD=d;}});
           return c<x.need?`Only ${c} fit with his available days and the gap you chose${o.gap>1?" (no back-to-back days)":""}. Change the gap, or ask him for more dates.`:"";})()||
         `Only ${got.length} could fit — his possible slots clash with other trainees. Try more start times, a smaller gap, or more instructor availability.`;}
-    return{r:x.r,need:x.need,got:got.map(p=>({date:p.date,start:p.start,end:p.end,inst:p.inst,on:true})),miss,why};});
+    return{r:x.r,need:x.need,pref:x.pref,got:got.map(p=>({date:p.date,start:p.start,end:p.end,inst:p.inst,on:true})),miss,why};});
   return res;}
 
 /* ---- dialog ---- */
@@ -2342,7 +2347,7 @@ function auMonthDefault(){const t=todayStr();const[y,m,d]=parts(t);const open=DB
   if(open.some(r=>r.month===cur)&&d<=24)return cur;if(open.some(r=>r.month===nx))return nx;return d>24?nx:cur;}
 function auOpen(){AUR=null;const mm=auMonthDefault();$("#auMonth").value=mm;auSetFrom();
   AUT=(DB.settings.auTimes&&DB.settings.auTimes.length?DB.settings.auTimes:["12:00","17:00"]).slice();
-  $("#auGap").value=String(DB.settings.auGap||2);$("#auSpread").value=DB.settings.auSpread||"main";
+  $("#auGap").value=String(DB.settings.auGap||2);$("#auSpread").value=DB.settings.auSpread||"even";$("#auInstMode").value=DB.settings.auInstMode||"prefer";
   auTimes();auReqs();auShowResult();
   const la=DB.settings.lastAuto;$("#auUndo").hidden=!(la&&la.ids&&la.ids.some(id=>DB.sessions.some(s=>s.id===id)));AU.showModal();}
 function auSetFrom(){const mm=$("#auMonth").value,t=todayStr();const first=mm+"-01";$("#auFrom").value=t.slice(0,7)===mm?addDays(t,1):first;$("#auFrom").min=first;$("#auFrom").max=mm+"-"+pad(dim(...mm.split("-").map(Number)));}
@@ -2364,22 +2369,26 @@ function auReqs(){const mm=$("#auMonth").value;
 function auCount(){const ids=$$("#auList input:checked").map(i=>i.value);const n=ids.reduce((s,id)=>s+auRemain(reqById(id)),0);
   $("#auSel").textContent=ids.length?`${ids.length} trainee${ids.length>1?"s":""} · ${n} session${n>1?"s":""} to place`:"Tick the trainees to roster";$("#auRun").disabled=!ids.length||!AUT.length;}
 function auStale(){if(AUR){AUR=null;auShowResult();}auCount();}
-$("#auMonth").onchange=()=>{auSetFrom();auReqs();auStale();};$("#auFrom").onchange=auStale;$("#auGap").onchange=auStale;$("#auSpread").onchange=auStale;
+$("#auMonth").onchange=()=>{auSetFrom();auReqs();auStale();};$("#auFrom").onchange=auStale;$("#auGap").onchange=auStale;$("#auSpread").onchange=auStale;$("#auInstMode").onchange=auStale;
 $("#auAll").onclick=()=>{const bx=$$("#auList input");const all=bx.every(b=>b.checked);bx.forEach(b=>b.checked=!all);auStale();};
 $("#auRun").onclick=()=>{const reqs=$$("#auList input:checked").map(i=>i.value);if(!reqs.length||!AUT.length)return;
   $("#auRun").disabled=true;$("#auRun").textContent="Working it out…";
   setTimeout(()=>{const t0=performance.now();
-    AUR=auPlan({month:$("#auMonth").value,from:$("#auFrom").value,times:AUT.slice().sort(),gap:+$("#auGap").value,reqs,spread:$("#auSpread").value,tries:150});
+    AUR=auPlan({month:$("#auMonth").value,from:$("#auFrom").value,times:AUT.slice().sort(),gap:+$("#auGap").value,reqs,spread:$("#auSpread").value,instMode:$("#auInstMode").value,tries:150});
+    DB.settings.auInstMode=$("#auInstMode").value;
     DB.settings.auTimes=AUT.slice();DB.settings.auGap=+$("#auGap").value;DB.settings.auSpread=$("#auSpread").value;
     $("#auRun").textContent="Build roster again";$("#auRun").disabled=false;auShowResult();$("#auRes").scrollIntoView({behavior:"smooth",block:"start"});void t0;},30);};
 function auShowResult(){const box=$("#auRes");
   if(!AUR){box.innerHTML="";box.hidden=true;$("#auGo").disabled=true;$("#auGo").textContent="Add sessions";$("#auRun").textContent="Build roster";return;}
   box.hidden=false;const want=AUR.reduce((s,x)=>s+x.need,0),got=AUR.reduce((s,x)=>s+x.got.filter(g=>g.on).length,0),full=AUR.filter(x=>!x.miss).length;
-  box.innerHTML=`<div class="ausum ${got===want?"ok":"part"}"><b>${got} of ${want}</b> sessions placed · ${full} of ${AUR.length} trainees fully rostered${got<want?" · see the notes in red":""}</div>`+
+  const ic={};AUR.forEach(x=>x.got.filter(g=>g.on).forEach(g=>{ic[g.inst]=(ic[g.inst]||0)+1;}));
+  const iline=activeInst().map(i=>`<span class="auinst"><span class="sw" style="background:${instColor(i)}"></span>${esc(i.name)} <b>${ic[i.id]||0}</b></span>`).join("");
+  box.innerHTML=`<div class="ausum ${got===want?"ok":"part"}"><b>${got} of ${want}</b> sessions placed · ${full} of ${AUR.length} trainees fully rostered${got<want?" · see the notes in red":""}</div>
+    <div class="auinsts">Instructors checked: ${iline}</div>`+
    AUR.map((x,xi)=>`<div class="aucard"><div class="auh"><span class="sw" style="background:${reqColor(x.r)}"></span><b>${esc(pilotsLabel(x.r))}</b>
       <span class="res ${x.miss?"bz":"ok"}">${x.got.length}/${x.need}</span></div>
       <div class="auchips">${x.got.map((g,gi)=>{const I=instById(g.inst);return `<button type="button" class="auchip${g.on?"":" off"}" data-x="${xi}" data-g="${gi}" title="Tap to leave this one out">
-        <b>${DAYS[wd(g.date)].slice(0,3)} ${+g.date.slice(8)}</b> ${t12(g.start)}${I&&activeInst().length>1?` <small>· ${esc(I.name)}</small>`:""}</button>`;}).join("")||'<span class="muted">Nothing could be placed.</span>'}</div>
+        <b>${DAYS[wd(g.date)].slice(0,3)} ${+g.date.slice(8)}</b> ${t12(g.start)} <small>· ${I?esc(I.name):"no instructor"}${x.pref&&g.inst!==x.pref?" (his pick was busy)":""}</small></button>`;}).join("")||'<span class="muted">Nothing could be placed.</span>'}</div>
       ${x.why?`<div class="auwhy">${esc(x.why)}</div>`:""}</div>`).join("");
   $$("#auRes .auchip").forEach(b=>b.onclick=()=>{const g=AUR[+b.dataset.x].got[+b.dataset.g];g.on=!g.on;auShowResult();});
   $("#auGo").disabled=!got;$("#auGo").textContent=got?`Add ${got} session${got>1?"s":""}`:"Add sessions";}
