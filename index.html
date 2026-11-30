@@ -522,6 +522,11 @@ details.menu .mi button.wa-item{color:#1E9E50}
 .saved.bad i{background:var(--red)}
 
 /* auto roster */
+.aunotes{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+#auNotes{width:100%;min-height:74px;resize:vertical;padding:9px 11px;font-size:14px;line-height:1.45;border:1px solid var(--line);background:var(--field);border-radius:10px}
+#auNoteRead{display:flex;flex-direction:column;gap:4px}
+.aunl{display:flex;gap:8px;font-size:12.5px;line-height:1.4}.aunl>span{font-weight:800;width:14px}.aunl i{color:var(--muted)}
+.aunl.ok{color:var(--green)}.aunl.ok div{color:var(--ink)}.aunl.bad{color:var(--red)}
 .auinsts{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12.5px;color:var(--muted)}.auinst{display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
 .auhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.auhead .btn{margin-left:auto}
 .aulist{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto;border:1px solid var(--line2);border-radius:12px;padding:6px}
@@ -988,6 +993,17 @@ details.menu .mi button.wa-item{color:#1E9E50}
       <div class="f" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);font-weight:600">Session start times to use<div class="times" id="auTimes"></div></div>
       <div class="grid2" style="gap:10px"><label class="f">If more than one instructor is free<select id="auSpread"><option value="even">Share sessions evenly</option><option value="main">Give it to the main instructor</option></select></label>
       <label class="f">Trainee’s preferred instructor<select id="auInstMode"><option value="prefer">Use him first, others if he’s busy</option><option value="only">Only that instructor</option></select></label></div>
+    </div>
+    <div class="aunotes">
+      <div class="auhead"><b>Extra instructions <span class="hint" style="font-weight:500">(optional, one per line)</span></b><button class="btn sm ghost" type="button" id="auNClear">Clear</button></div>
+      <textarea id="auNotes" rows="3" placeholder="e.g.&#10;No sessions on 25th and 31st&#10;Rahul off 10th to 14th&#10;Vinod only weekends&#10;Ravi only evenings, after 10th&#10;Shaiz with Vinod · Omar first · give Kaue 3 sessions&#10;Max 2 sessions a day · back to back ok for Caique"></textarea>
+      <details class="vhelp"><summary>What can I write?</summary><ul>
+        <li><b>Days off for everyone:</b> <i>No sessions on 25th</i>, <i>Skip Fridays</i>, <i>Only after 5th</i>, <i>No 7 PM</i></li>
+        <li><b>Instructors:</b> <i>Rahul off 10th to 14th</i>, <i>Vinod only weekends</i>, <i>Vinod only evenings</i>, <i>Don’t use Vinod</i></li>
+        <li><b>Trainees:</b> <i>Ravi only evenings</i>, <i>Ravi at 5 PM</i>, <i>Shaiz not on 15th</i>, <i>Caique 8, 9 and 20</i>, <i>Omar with Vinod</i>, <i>Omar not with Rahul</i>, <i>Give Kaue 3 sessions</i>, <i>Prateek first</i>, <i>Back to back ok for Caique</i></li>
+        <li><b>Limits:</b> <i>Max 2 sessions a day</i>, <i>2 days gap</i>, <i>Back to back ok</i></li>
+        <li>Each line is checked as you type: ✓ shows how it was understood, ? means it wasn’t. Trainee and instructor names are matched to your lists.</li></ul></details>
+      <div id="auNoteRead"></div>
     </div>
     <div class="auhead"><b>Trainees waiting for sessions</b><span class="hint" id="auSel"></span><button class="btn sm ghost" type="button" id="auAll">Tick / untick all</button></div>
     <div class="aulist" id="auList"></div>
@@ -2243,14 +2259,13 @@ $("#waInst").onclick=()=>{$("#iMenu [data-x=send]").click();};
 function auDates(text,y,m){
   const n=dim(y,m),out={ok:null,no:new Set(),from:1,to:n,wd:null,note:""};let t=" "+String(text||"").toLowerCase()+" ";
   if(!t.trim())return out;
-  const num=x=>+x;
+  const num=x=>+x;const ok=new Set();
+  t=t.replace(/\b(?:(not|except|excluding|off|no|but\s+not|skip|away|busy|leave)\s+(?:on\s+|from\s+|the\s+)*)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|–|to|till|until|through)\s*(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b/g,(a,ng,x,z)=>{for(let d=num(x);d<=num(z);d++)(ng?out.no:ok).add(d);return ng?" ":" ";});
   t=t.replace(/\b(?:off|not\s+available|unavailable|away|leave|busy)\s+(after|from)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?/g,(a,w,d)=>{out.to=Math.min(out.to,w==="after"?num(d):num(d)-1);return " ";});
   t=t.replace(/\b(?:off|not\s+available|unavailable|away|leave|busy)\s+(?:until|till|up\s+to|before)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?/g,(a,d)=>{out.from=Math.max(out.from,num(d));return " ";});
   t=t.replace(/\b(?:not|except|excluding|off|no|but\s+not)\s+(?:on\s+)?((?:(?:the\s+)?\d{1,2}(?:st|nd|rd|th)?\s*(?:,|and|&|\/)?\s*)+)/g,(a,ds)=>{(ds.match(/\d{1,2}/g)||[]).forEach(d=>out.no.add(num(d)));return " ";});
   t=t.replace(/\b(after|from)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b(?!\s*(?:-|to|till|until)\s*\d)/g,(a,w,d)=>{out.from=Math.max(out.from,w==="after"?num(d)+1:num(d));return " ";});
   t=t.replace(/\b(before|until|till|up\s+to|by)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?/g,(a,w,d)=>{out.to=Math.min(out.to,w==="before"?num(d)-1:num(d));return " ";});
-  const ok=new Set();
-  t=t.replace(/\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:-|–|to|till|until)\s*(\d{1,2})(?:st|nd|rd|th)?\b/g,(a,x,z)=>{for(let d=num(x);d<=num(z);d++)ok.add(d);return " ";});
   const wds=new Set();const W={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
   if(/\bweekends?\b/.test(t)){wds.add(0);wds.add(6);}
   if(/\bweekdays?\b/.test(t))[1,2,3,4,5].forEach(d=>wds.add(d));
@@ -2270,26 +2285,31 @@ const dayNum=ds=>{const[y,m,d]=parts(ds);return Date.UTC(y,m-1,d)/864e5;};
 function auPlan(o){
   // o: {month:"2026-12", from:"2026-12-01", times:[...], gap:1|2|3, reqs:[ids], spread:"main"|"even", tries}
   const[y,m]=o.month.split("-").map(Number),n=dim(y,m),last=ymd(y,m,n),sims=+DB.settings.sims||1;
-  const dates=[];for(let d=1;d<=n;d++){const ds=ymd(y,m,d);if(ds>=o.from)dates.push(ds);}
+  const NT=o.notes||{g:{},inst:{},tr:{}},G=NT.g||{};
+  const dates=[];for(let d=1;d<=n;d++){const ds=ymd(y,m,d);if(ds>=o.from&&auNoteDateOK(G.f,ds))dates.push(ds);}
+  const times=o.times.filter(st=>auNoteTimeOK(G,st)),gap0=G.gap||o.gap,cap=G.cap||0;
+  const instOK=(i,ds,st)=>{const it=NT.inst[i.id];if(!it)return true;if(it.out)return false;return auNoteDateOK(it.f,ds)&&auNoteTimeOK(it,st);};
   const live=DB.sessions.filter(s=>s.status!=="cx");
-  const insts=activeInst();
+  const insts=activeInst().filter(i=>!(o.notes&&o.notes.inst[i.id]&&o.notes.inst[i.id].out));
   // who is in each existing session
   const personsOf=s=>{const r=reqById(s.req);const p=r?auPeople(r):[];if(s.pilots)String(s.pilots).toLowerCase().split(/\s*(?:\/|&|\+|,|·|\band\b)\s*/).forEach(x=>{x=x.trim();if(x&&x!=="1")p.push(x);});return p;};
   const exPer={};live.forEach(s=>personsOf(s).forEach(p=>{(exPer[p]=exPer[p]||[]).push(dayNum(s.date));}));
   const R=o.reqs.map(reqById).filter(Boolean).map(r=>{
-    const f=auDates(r.prefDates,y,m),dur=+r.dur||+DB.settings.dur||4,need=auRemain(r),ppl=auPeople(r);
+    const t=NT.tr[r.id]||{},pos=(t.f||[]).some(q=>q.ok||q.wd||q.from>1||q.to<n);
+    const f=pos?null:auDates(r.prefDates,y,m),dur=+r.dur||+DB.settings.dur||4,need=t.need||auRemain(r),ppl=auPeople(r),gap=t.gap||gap0;
     const why={dates:0,time:0,inst:0,free:0};const slots=[];
-    dates.forEach(ds=>{if(!auDateOK(f,ds))return;why.dates++;
-      o.times.forEach(st=>{if(!auTimeOK(r.pref,st,ds))return;why.time++;
+    dates.forEach(ds=>{if((f&&!auDateOK(f,ds))||!auNoteDateOK(t.f,ds))return;why.dates++;
+      times.forEach(st=>{if(t.tod||t.times){if(!auNoteTimeOK(t,st))return;}else if(!auTimeOK(r.pref,st,ds)||!auNoteTimeOK(t,st))return;why.time++;
         const en=fromMin((toMin(st)+dur*60)%1440),sl={date:ds,start:st,end:en};
-        const pin=r.inst&&r.inst!=="auto"?instById(r.inst):null;
-        const cand=(o.instMode==="only"&&pin)?[pin].filter(i=>i.active!==false):insts;
-        const ok=cand.filter(i=>instCanTake(i.id,ds,st,en));if(!ok.length)return;why.inst++;
+        const pin=t.inst?instById(t.inst):r.inst&&r.inst!=="auto"?instById(r.inst):null;
+        const cand=((o.instMode==="only"||t.inst)&&pin)?[pin].filter(i=>i.active!==false):insts.filter(i=>!(t.noInst||[]).includes(i.id));
+        const ok=cand.filter(i=>instOK(i,ds,st)&&instCanTake(i.id,ds,st,en));if(!ok.length)return;why.inst++;
         const simN=live.filter(x=>overl(x,sl)).length;if(simN>=sims)return;
-        const dn=dayNum(ds);if(ppl.some(p=>(exPer[p]||[]).some(x=>Math.abs(x-dn)<o.gap)))return;why.free++;
+        const dn=dayNum(ds);if(ppl.some(p=>(exPer[p]||[]).some(x=>Math.abs(x-dn)<gap)))return;
+        if(cap&&live.filter(x=>x.date===ds).length>=cap)return;why.free++;
         slots.push({date:ds,start:st,end:en,dn,inst:ok.map(i=>i.id),simN});});});
     const done=sessOf(r.id).filter(s=>s.status!=="cx"&&s.date.startsWith(o.month)).length;
-    return{r,need,ppl,slots,why,dur,done,pref:(r.inst&&r.inst!=="auto")?r.inst:"",times:sessOf(r.id).filter(s=>s.status!=="cx").map(s=>s.start)};});
+    return{r,need,ppl,slots,why,dur,done,gap,prio:!!t.prio,pref:t.inst||((r.inst&&r.inst!=="auto")?r.inst:""),times:sessOf(r.id).filter(s=>s.status!=="cx").map(s=>s.start)};});
   const lo=dates.length?dayNum(dates[0]):0,hi=dayNum(last),span=Math.max(1,hi-lo+1);
   const instLoad0={};insts.forEach(i=>instLoad0[i.id]=live.filter(s=>s.inst===i.id&&s.date.startsWith(o.month)).length);
   const mainId=(insts.find(i=>i.me)||insts[0]||{}).id;
@@ -2298,10 +2318,11 @@ function auPlan(o){
     const left=new Map(R.map(x=>[x,x.need]));let progress=true;
     const busyInst=(id,sl)=>P.some(p=>p.inst===id&&overl(p,sl));
     const simUsed=sl=>sl.simN+P.filter(p=>overl(p,sl)).length;
-    const pplClash=(x,sl)=>x.ppl.some(pp=>(perDay[pp]||[]).some(d=>Math.abs(d-sl.dn)<o.gap));
-    const usable=(x,sl)=>{if(simUsed(sl)>=sims||pplClash(x,sl))return null;const ii=sl.inst.filter(id=>!busyInst(id,sl));return ii.length?ii:null;};
+    const pplClash=(x,sl)=>x.ppl.some(pp=>(perDay[pp]||[]).some(d=>Math.abs(d-sl.dn)<x.gap));
+    const dayFull=sl=>cap&&(live.filter(q=>q.date===sl.date).length+P.filter(q=>q.date===sl.date).length)>=cap;
+    const usable=(x,sl)=>{if(simUsed(sl)>=sims||pplClash(x,sl)||dayFull(sl))return null;const ii=sl.inst.filter(id=>!busyInst(id,sl));return ii.length?ii:null;};
     while(progress){progress=false;
-      const order=R.filter(x=>left.get(x)>0).map(x=>({x,t:x.slots.filter(sl=>usable(x,sl)).length/left.get(x)+rnd()*(k?1.2:0)})).sort((a,b)=>a.t-b.t).map(z=>z.x);
+      const order=R.filter(x=>left.get(x)>0).map(x=>({x,t:x.slots.filter(sl=>usable(x,sl)).length/left.get(x)+rnd()*(k?1.2:0)-(x.prio?1e6:0)})).sort((a,b)=>a.t-b.t).map(z=>z.x);
       for(const x of order){if(left.get(x)<=0)continue;
         const mine=P.filter(p=>p.x===x),total=x.done+x.need,idx=x.done+mine.length;
         const ideal=lo+(idx+0.5)*span/Math.max(1,total);
@@ -2331,14 +2352,77 @@ function auPlan(o){
   // reasons for any shortfall
   const res=R.map(x=>{const got=best.P.filter(p=>p.x===x).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start)),miss=x.need-got.length;let why="";
     if(miss>0){const w=x.why,I=x.r.inst&&x.r.inst!=="auto"?instById(x.r.inst):null;
-      why=!w.dates?"No day this month matches his preferred / available dates.":!w.time?"None of the chosen start times match his preferred time of day.":
-        !w.inst?(I&&o.instMode==="only"?`${I.name} isn’t available at his possible times (you chose to use only his preferred instructor).`:"None of your instructors is available at his possible times."):
+      why=!w.dates?"No day this month matches his preferred / available dates (or your extra instructions).":!w.time?"None of the chosen start times match his preferred time of day (or your extra instructions).":
+        !w.inst?(I&&o.instMode==="only"?`${I.name} isn’t available at his possible times (you chose to use only his preferred instructor).`:"None of your instructors is available at his possible times"+(Object.keys(NT.inst||{}).length||(NT.tr||{})[x.r.id]?" — check your extra instructions too.":".")):
         !w.free?"The sim (or he) is already booked at all his possible times.":
-        (()=>{const ds=[...new Set(x.slots.map(q=>q.dn))].sort((a,b)=>a-b);let c=0,lastD=-99;ds.forEach(d=>{if(d-lastD>=o.gap){c++;lastD=d;}});
-          return c<x.need?`Only ${c} fit with his available days and the gap you chose${o.gap>1?" (no back-to-back days)":""}. Change the gap, or ask him for more dates.`:"";})()||
+        (()=>{const ds=[...new Set(x.slots.map(q=>q.dn))].sort((a,b)=>a-b);let c=0,lastD=-99;ds.forEach(d=>{if(d-lastD>=x.gap){c++;lastD=d;}});
+          return c<x.need?`Only ${c} fit with his available days and the gap you chose${x.gap>1?" (no back-to-back days)":""}. Change the gap, or ask him for more dates.`:"";})()||
         `Only ${got.length} could fit — his possible slots clash with other trainees. Try more start times, a smaller gap, or more instructor availability.`;}
     return{r:x.r,need:x.need,pref:x.pref,got:got.map(p=>({date:p.date,start:p.start,end:p.end,inst:p.inst,on:true})),miss,why};});
   return res;}
+
+
+/* ---- extra instructions typed into Auto roster ---- */
+const AU_STOP=new Set("a an the and or but on in at to for of from by with no not off only just all any every each this that these those is are be was will can should must please max maximum min minimum session sessions sim sims day days date dates time times am pm noon morning mornings midday afternoon afternoons evening evenings night nights weekend weekends weekday weekdays week first last next priority urgent top give put keep make dont don't do does back to after before until till between except skip avoid holiday holidays closed busy away leave unavailable available instructor instructors trainee trainees pilot pilots per one two three four five six seven eight nine ten twice once same also more less than ok allowed fine allow him his her them they he she it roster rosters schedule".split(" "));
+const AU_WD={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+function auNotes(text,month,reqIds){
+  const[y,m]=month.split("-").map(Number);const out={g:{no:new Set(),noWd:new Set(),only:null,onlyWd:null,from:1,to:dim(y,m),times:null,cap:0,gap:0},inst:{},tr:{},lines:[]};
+  const reqs=reqIds.map(reqById).filter(Boolean);
+  const findTr=w=>{const e=reqs.find(r=>tKey(r)===w||tKey(r).split(/\s+/)[0]===w);if(e)return e;if(w.length<4)return null;const f=vFindTrainee(w);return f&&reqIds.includes(f.r.id)?f.r:null;};
+  const findIn=w=>{const e=activeInst().find(i=>i.name.toLowerCase().replace(/^(capt\.?|captain)\s+/,"").split(/\s+/)[0]===w);if(e)return e;return w.length>=4?vFindInst(w):null;};
+  const timeRx=/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\b(noon|midday)\b|\b([01]?\d|2[0-3]):([0-5]\d)\b/g;
+  const toT=m=>{if(m[4])return"12:00";let h=+(m[1]??m[5]),mi=+(m[2]??m[6]??0);const ap=m[3];if(ap==="pm"&&h<12)h+=12;if(ap==="am"&&h===12)h=0;return pad(h)+":"+pad(mi);};
+  const fmtF=f=>{const a=[];if(f.ok)a.push("only on "+[...f.ok].sort((p,q)=>p-q).map(vSfx).join(", "));if(f.wd)a.push("only "+[...f.wd].map(d=>DAYS[d]+"s").join(", "));
+    if(f.from>1)a.push("from the "+vSfx(f.from));if(f.to<dim(y,m))a.push("up to the "+vSfx(f.to));if(f.no.size)a.push("not on "+[...f.no].sort((p,q)=>p-q).map(vSfx).join(", "));return a.join(", ");};
+  String(text||"").split(/\n|;|\.(?!\d)|•/).map(c=>c.trim()).filter(Boolean).forEach(raw=>{
+    let c=" "+raw.toLowerCase().replace(/[’`]/g,"'").replace(/\s+/g," ")+" ";const said=[];
+    c=c.replace(/\bp\.\s?m\.?/g,"pm").replace(/\ba\.\s?m\.?/g,"am").replace(/\b(\d{1,2})\s+(am|pm)\b/g,"$1$2");
+    // who is this about?
+    const words=(c.match(/[a-z][a-z'-]+/g)||[]).filter(w=>!AU_STOP.has(w)&&!(w.slice(0,3) in AU_WD&&/^(sun|mon|tue|wed|thu|fri|sat)/.test(w))&&!V_MON[w]);
+    let T=null,I=null;
+    for(const w of words){if(!T){const r=findTr(w);if(r){T=r;c=c.replace(new RegExp("\\b"+w+"\\b"),"  ");continue;}}if(!I){const i=findIn(w);if(i){I=i;c=c.replace(new RegExp("\\b"+w+"\\b"),"  ");}}}
+    const neg=/\b(no|not|off|skip|avoid|except|without|closed|holiday|busy|unavailable|leave|away|cancel|don'?t|never)\b/.test(c);
+    // numbers that are not days
+    let cap=0,need=0,gapv=0,prio=false;
+    c=c.replace(/\b(?:max(?:imum)?|at most|up to|only)\s*(\d+)\s*(?:sessions?|sims?)?\s*(?:a|per|each)\s*day\b/,(a,n)=>{cap=+n;return " ";});
+    c=c.replace(/\b(?:give\s+(?:him\s+)?)?(\d+)\s*(?:more\s+)?sessions?\b/,(a,n)=>{need=+n;return " ";});
+    if(/\bback[\s-]*to[\s-]*back\b/.test(c)){gapv=neg&&!/\b(ok|okay|allowed|fine|allow|can)\b/.test(c)?2:1;c=c.replace(/\bback[\s-]*to[\s-]*back\b/g," ");}
+    c=c.replace(/\b(\d)\s*days?\s*(?:gap|apart|between)\b|\bgap\s*(?:of\s*)?(\d)\s*days?\b/,(a,x,z)=>{gapv=+(x||z)+1;return " ";});
+    if(/\b(first|priority|urgent|top|before\s+others)\b/.test(c)&&T){prio=true;c=c.replace(/\b(first|priority|urgent|top)\b/g," ");}
+    // times of day / clock times
+    const tod=[];if(/\bmornings?\b/.test(c))tod.push("Morning");if(/\b(midday|afternoons?|lunch)\b/.test(c)&&!/\bnoon\b/.test(c))tod.push("Midday");if(/\b(evenings?|nights?)\b/.test(c))tod.push("Evening");
+    const tms=[];let mm;while((mm=timeRx.exec(c)))tms.push(toT(mm));c=c.replace(timeRx," ");
+    c=c.replace(/\b(mornings?|midday|afternoons?|lunch|evenings?|nights?)\b/g," ");
+    // dates
+    const f=auDates(c,y,m);const hasD=!!(f.ok||f.wd||f.no.size||f.from>1||f.to<dim(y,m));
+    if(neg){if(f.ok){f.ok.forEach(d=>f.no.add(d));f.ok=null;}if(f.wd){f.noWd=f.wd;f.wd=null;}}
+    const dTxt=()=>fmtF(f)+(f.noWd?(fmtF(f)?", ":"")+"not on "+[...f.noWd].map(d=>DAYS[d]+"s").join(", "):"");
+    if(T){const t=out.tr[T.id]=out.tr[T.id]||{};const nm=T.name;
+      if(I&&!neg){t.inst=I.id;said.push(`${nm}: only with ${I.name}`);}
+      if(I&&neg){t.noInst=(t.noInst||[]).concat(I.id);said.push(`${nm}: not with ${I.name}`);}
+      if(need){t.need=need;said.push(`${nm}: place ${need} session${need>1?"s":""}`);}
+      if(prio){t.prio=true;said.push(`${nm}: rostered first`);}
+      if(gapv){t.gap=gapv;said.push(`${nm}: ${gapv===1?"back-to-back days allowed":gapv===2?"no back-to-back days":`at least ${gapv-1} days between`}`);}
+      if(tod.length){if(neg)t.notTod=tod;else t.tod=tod;said.push(`${nm}: ${neg?"not ":"only "}${tod.join(" / ").toLowerCase()}`);}
+      if(tms.length){if(neg)t.notTimes=tms;else t.times=tms;said.push(`${nm}: ${neg?"not at":"only at"} ${tms.map(t12).join(", ")}`);}
+      if(hasD){t.f=t.f||[];t.f.push(f);said.push(`${nm}: ${dTxt()}`);}}
+    else if(I){const t=out.inst[I.id]=out.inst[I.id]||{};
+      if(hasD){t.f=t.f||[];t.f.push(f);said.push(`${I.name}: ${neg?"off — ":"available "}${dTxt()}`);}
+      if(tod.length){if(neg)t.notTod=tod;else t.tod=tod;said.push(`${I.name}: ${neg?"not ":"only "}${tod.join(" / ").toLowerCase()}`);}
+      if(tms.length){if(neg)t.notTimes=tms;else t.times=tms;said.push(`${I.name}: ${neg?"not at":"only at"} ${tms.map(t12).join(", ")}`);}
+      if(neg&&!hasD&&!tod.length&&!tms.length){t.out=true;said.push(`${I.name}: not used this time`);}}
+    else{const g=out.g;
+      if(cap){g.cap=cap;said.push(`At most ${cap} session${cap>1?"s":""} a day in total`);}
+      if(gapv){g.gap=gapv;said.push(gapv===1?"Back-to-back days allowed for everyone":gapv===2?"No back-to-back days for anyone":`At least ${gapv-1} days between each trainee’s sessions`);}
+      if(hasD){g.f=g.f||[];g.f.push(f);said.push(`Whole roster: ${neg?"no sessions — ":""}${dTxt()}`);}
+      if(tms.length){if(neg)g.notTimes=tms;else g.times=tms;said.push(`Whole roster: ${neg?"not at":"only at"} ${tms.map(t12).join(", ")}`);}
+      if(tod.length){if(neg)g.notTod=tod;else g.tod=tod;said.push(`Whole roster: ${neg?"no ":"only "}${tod.join(" / ").toLowerCase()}`);}}
+    out.lines.push(said.length?{ok:true,raw,t:said.join(" · ")}:{ok:false,raw,t:"Not understood — try a name, dates, days or times (see examples)"});});
+  return out;}
+const auTodOK=(tod,st)=>{const mn=toMin(st);return tod.some(p=>p==="Morning"?mn<12*60:p==="Midday"?mn>=11*60&&mn<15*60:mn>=15*60);};
+function auNoteDateOK(fs,ds){return !fs||fs.every(f=>auDateOK(f,ds)&&!(f.noWd&&f.noWd.has(wd(ds))));}
+function auNoteTimeOK(t,st){if(!t)return true;if(t.times&&!t.times.includes(st))return false;if(t.notTimes&&t.notTimes.includes(st))return false;
+  if(t.tod&&!auTodOK(t.tod,st))return false;if(t.notTod&&auTodOK(t.notTod,st))return false;return true;}
 
 /* ---- dialog ---- */
 const AU=$("#auDlg");let AUR=null,AUT=[];
@@ -2348,7 +2432,7 @@ function auMonthDefault(){const t=todayStr();const[y,m,d]=parts(t);const open=DB
 function auOpen(){AUR=null;const mm=auMonthDefault();$("#auMonth").value=mm;auSetFrom();
   AUT=(DB.settings.auTimes&&DB.settings.auTimes.length?DB.settings.auTimes:["12:00","17:00"]).slice();
   $("#auGap").value=String(DB.settings.auGap||2);$("#auSpread").value=DB.settings.auSpread||"even";$("#auInstMode").value=DB.settings.auInstMode||"prefer";
-  auTimes();auReqs();auShowResult();
+  $("#auNotes").value=DB.settings.auNotes||"";auTimes();auReqs();auNoteShow();auShowResult();
   const la=DB.settings.lastAuto;$("#auUndo").hidden=!(la&&la.ids&&la.ids.some(id=>DB.sessions.some(s=>s.id===id)));AU.showModal();}
 function auSetFrom(){const mm=$("#auMonth").value,t=todayStr();const first=mm+"-01";$("#auFrom").value=t.slice(0,7)===mm?addDays(t,1):first;$("#auFrom").min=first;$("#auFrom").max=mm+"-"+pad(dim(...mm.split("-").map(Number)));}
 function auTimes(){const all=[...new Set([...(DB.settings.times||[]),...AUT])].sort();
@@ -2369,12 +2453,18 @@ function auReqs(){const mm=$("#auMonth").value;
 function auCount(){const ids=$$("#auList input:checked").map(i=>i.value);const n=ids.reduce((s,id)=>s+auRemain(reqById(id)),0);
   $("#auSel").textContent=ids.length?`${ids.length} trainee${ids.length>1?"s":""} · ${n} session${n>1?"s":""} to place`:"Tick the trainees to roster";$("#auRun").disabled=!ids.length||!AUT.length;}
 function auStale(){if(AUR){AUR=null;auShowResult();}auCount();}
-$("#auMonth").onchange=()=>{auSetFrom();auReqs();auStale();};$("#auFrom").onchange=auStale;$("#auGap").onchange=auStale;$("#auSpread").onchange=auStale;$("#auInstMode").onchange=auStale;
+$("#auMonth").onchange=()=>{auSetFrom();auReqs();auNoteShow();auStale();};$("#auFrom").onchange=auStale;$("#auGap").onchange=auStale;$("#auSpread").onchange=auStale;$("#auInstMode").onchange=auStale;
+function auNoteShow(){const v=$("#auNotes").value.trim();const el=$("#auNoteRead");if(!v){el.innerHTML="";return;}
+  const N=auNotes(v,$("#auMonth").value,$$("#auList input:checked").map(i=>i.value));
+  el.innerHTML=N.lines.map(l=>`<div class="aunl ${l.ok?"ok":"bad"}"><span>${l.ok?"✓":"?"}</span><div><i>“${esc(l.raw)}”</i><br>${esc(l.t)}</div></div>`).join("");}
+let auNT=null;$("#auNotes").addEventListener("input",()=>{clearTimeout(auNT);auNT=setTimeout(()=>{auNoteShow();auStale();},300);});
+$("#auNClear").onclick=()=>{$("#auNotes").value="";auNoteShow();auStale();};
 $("#auAll").onclick=()=>{const bx=$$("#auList input");const all=bx.every(b=>b.checked);bx.forEach(b=>b.checked=!all);auStale();};
 $("#auRun").onclick=()=>{const reqs=$$("#auList input:checked").map(i=>i.value);if(!reqs.length||!AUT.length)return;
   $("#auRun").disabled=true;$("#auRun").textContent="Working it out…";
   setTimeout(()=>{const t0=performance.now();
-    AUR=auPlan({month:$("#auMonth").value,from:$("#auFrom").value,times:AUT.slice().sort(),gap:+$("#auGap").value,reqs,spread:$("#auSpread").value,instMode:$("#auInstMode").value,tries:150});
+    AUR=auPlan({month:$("#auMonth").value,from:$("#auFrom").value,times:AUT.slice().sort(),gap:+$("#auGap").value,reqs,spread:$("#auSpread").value,instMode:$("#auInstMode").value,notes:auNotes($("#auNotes").value,$("#auMonth").value,reqs),tries:150});
+    DB.settings.auNotes=$("#auNotes").value;
     DB.settings.auInstMode=$("#auInstMode").value;
     DB.settings.auTimes=AUT.slice();DB.settings.auGap=+$("#auGap").value;DB.settings.auSpread=$("#auSpread").value;
     $("#auRun").textContent="Build roster again";$("#auRun").disabled=false;auShowResult();$("#auRes").scrollIntoView({behavior:"smooth",block:"start"});void t0;},30);};
